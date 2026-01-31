@@ -1,53 +1,45 @@
-#
-import os
-import subprocess
-import ast
-import utils.utilities as util
-import random
+import webbrowser
+from statistics import mode
+import emotions  # This starts the webcam
+from user_preferences import get_user_preferences
 
-# get the address of dictionary from the audioanalysis and import function namespace
-dictStr = os.popen(
-    'bash -c "python audioAnalysis.py classifyFolder -i /mnt/e/test5/ --model svm --classifier models/svmGenreRecog '
-    '--details | tee /dev/stderr | grep {*}"').read()
+def play_music(emotion, prefs):
+    # Base mood queries
+    mood_queries = {
+        "happy": "upbeat happy songs",
+        "sad": "lofi sad songs",
+        "angry": "energetic rock songs",
+        "surprise": "dance party hits",
+        "neutral": "chill ambient music",
+        "fear": "calming nature music",
+        "disgust": "popular top hits"
+    }
 
-dictdict = ast.literal_eval(dictStr)      # use abstract syntax of the dictionary safely
+    query_mood = mood_queries.get(emotion, "popular music")
+    language = prefs.get('language', 'English')
+    artist = prefs.get('artist', '')
 
-import emotions # import *        # import the namespace module of the emotion.py
+    # Construct the final YouTube Search Query
+    # Example: "Arijit Singh Hindi sad lofi songs"
+    search_terms = f"{artist} {language} {query_mood}".strip().replace(" ", "+")
+    url = f"https://www.youtube.com/results?search_query={search_terms}"
+    
+    print(f"\n>>> Results for: {language} | {artist if artist else 'Any Artist'} | {emotion.upper()}")
+    webbrowser.open(url)
 
-emotion_mode = emotions.emotion_mode
+if __name__ == "__main__":
+    # Step 1: Get Preferences first
+    user_prefs = get_user_preferences()
 
-print("\nChoosing a song for "+ emotion_mode + " mood")              # print the value of emotion_mode from emotions.py
-
-songs = []                          # empty list for songs path
-
-for song, genre in dictdict.items():          # iterate in the dictionary containing songs and their paths
-    if emotion_mode == "neutral":
-        #if genre == "rock" or genre == "metal":
-        songs.append(song)
-
-    elif emotion_mode == "sad":
-        if genre == "blues" or genre == "jazz" or genre == "classical" or genre == "country":
-            songs.append(song)
-
-    elif emotion_mode == "happy":
-        if genre == "rock" or genre == "metal" or genre == "pop":
-            songs.append(song)
-
-    elif emotion_mode == "angry":
-        if genre == "metal" or genre == "rock":
-            songs.append(song)
-
-    elif emotion_mode == "surprised":
-        if genre == "hiphop" or genre == "disco":
-            songs.append(song)
-
-    elif emotion_mode == "disgust":
-        if genre == "raggae" or genre == "metal" or genre == "rock":
-            songs.append(song)
-
-try:
-    finalPath = util.changeToWindows(random.choice(songs))              # randomly choose the song and pass the path for playing
-    print('\nPlaying ' + finalPath)
-    util.playMedia(finalPath)                                # play the song
-except IndexError:
-    print("\numm... no song for this mood... ):")
+    # Step 2: Start Emotion Detection (Webcam opens)
+    print("Capturing emotion... Press 'q' to get recommendation.")
+    
+    try:
+        # Wait for the user to press 'q' in the emotions window
+        final_mood = mode(emotions.emotion_window)
+        
+        # Step 3: Play music based on both mood and preferences
+        play_music(final_mood, user_prefs)
+    except Exception as e:
+        print(f"Error: {e}")
+        play_music("neutral", user_prefs)
